@@ -1,0 +1,30 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Temporary files
+temp_georinex/
+.DS_Store
+.ipynb_checkpoints/
+
+# Private GNSS measurements
+**/live_gnss.csv
+**/stationary_5min.csv
+
+# Credentials
+.env
+.env.*
+
+# Keep all raw GNSS measurements private
+data/
+
+# Temporary dependencies
+temp_georinex/
+.venv/
+__pycache__/
+
+data/
+figures/live_gnss_drift.png
+figures/live_gnss_scatter.png
