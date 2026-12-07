@@ -1,306 +1,632 @@
-# GNSS Positioning Analysis
 
-A Python-based GNSS project exploring both GNSS positioning algorithms and live measurements from a physical GNSS receiver.
+# GNSS Positioning, Signal Analysis & Experimental Validation
 
-The project began by developing a positioning pipeline using RINEX observation and navigation data. It has since been extended to collect and analyse live GNSS measurements from a dual-frequency GNSS receiver.
+An independent computational and experimental physics project investigating Global Navigation Satellite Systems (GNSS) through satellite orbital modelling, numerical positioning algorithms, dual-frequency signal analysis and measurements acquired from physical GNSS hardware.
+
+The project combines fundamental physics, mathematical modelling, scientific programming and experimental measurement analysis to investigate the behaviour, performance and limitations of satellite-based positioning systems.
+
+---
 
 ## Project Overview
 
-The project currently contains two main parts:
+The project is divided into four principal areas:
 
-### 1. RINEX Positioning Pipeline
+| Research Area | Methodology |
+|---|---|
+| Computational Positioning | RINEX processing, satellite orbital calculations and iterative least-squares estimation |
+| Experimental Hardware | Physical GNSS receiver integration, serial communication and automated data acquisition |
+| Signal Characterisation | GPS L1/L5 comparison, carrier phase, Doppler and pseudorange analysis |
+| Performance Evaluation | Position repeatability, signal strength, satellite geometry and environmental comparisons |
 
-Processes RINEX observation and navigation data to estimate a receiver position from satellite pseudorange measurements.
+---
 
-The pipeline includes:
+## 1. Computational GNSS Positioning
 
-- Broadcast ephemeris processing
-- Satellite ECEF position calculation
-- Satellite clock correction
-- Signal travel-time correction
-- Earth-rotation (Sagnac) correction
-- Iterative least-squares positioning
-- ECEF to latitude/longitude/altitude conversion
-- Pseudorange residual analysis
+### Positioning Pipeline
 
-### 2. Live GNSS Receiver Analysis
-
-A physical GNSS receiver is connected to a computer through USB serial communication.
-
-Python reads live NMEA messages from the receiver, extracts position information and records the measurements for further analysis.
-
-The live analysis currently includes:
-
-- Latitude, longitude and altitude
-- Number of satellites used
-- HDOP
-- GNSS fix quality
-- Position scatter
-- Position drift over time
-- Horizontal position stability
-- Altitude variation over time
-
-
-## RINEX Positioning Pipeline
+The computational pipeline estimates receiver position from satellite pseudorange measurements using RINEX observation and broadcast navigation data.
 
 ```text
 RINEX Observation + Navigation Data
-                ↓
+                |
         Pseudorange Extraction
-                ↓
+                |
        Broadcast Ephemerides
-                ↓
-     Satellite ECEF Positions
-                ↓
-      Satellite Clock Correction
-                ↓
-   Earth-Rotation / Sagnac Correction
-                ↓
-    Iterative Least-Squares Solution
-                ↓
-     Receiver ECEF Coordinates
-                ↓
- Latitude / Longitude / Altitude
-                ↓
-      Residual Performance Analysis
+                |
+      Satellite ECEF Positions
+                |
+       Satellite Clock Correction
+                |
+     Earth-Rotation Correction
+                |
+      Iterative Least Squares
+                |
+      Receiver ECEF Coordinates
+                |
+   Geodetic Coordinate Conversion
+                |
+       Residual Error Analysis
 ```
 
-## RINEX Positioning Results
+The pipeline implements:
 
-For the sample GNSS epoch analysed, the positioning solution produced:
+- Broadcast ephemeris processing
+- Satellite orbital position calculations
+- Earth-Centred Earth-Fixed (ECEF) coordinates
+- Satellite clock corrections
+- Signal propagation-time corrections
+- Earth-rotation (Sagnac) corrections
+- Iterative nonlinear least-squares estimation
+- Geodetic coordinate transformations
+- Pseudorange residual analysis
 
-- **Pseudorange residual RMSE:** 6.66 m
-- **Maximum absolute residual:** 11.47 m
-- **Estimated receiver altitude:** 516.27 m
-- **Receiver clock bias:** 30.12 m
+### Pseudorange Measurement Model
 
-The residuals show how closely the final receiver solution explains the measured satellite pseudoranges.
+The approximate pseudorange measurement equation is:
 
-![GNSS Pseudorange Residuals](figures/pseudorange_residuals.png)
+$$
+\rho_i =
+\sqrt{(x_i-x)^2+(y_i-y)^2+(z_i-z)^2}+b+\epsilon_i
+$$
 
+where:
 
-## How the Positioning Pipeline Works
+- $(x_i,y_i,z_i)$ represents satellite ECEF coordinates
+- $(x,y,z)$ represents the unknown receiver position
+- $b$ represents receiver clock bias in metres
+- $\epsilon_i$ represents remaining measurement and modelling errors
 
-### 1. RINEX Data Processing
+The receiver state contains four unknown parameters:
 
-The pipeline reads RINEX observation and navigation files using GeoRinex.
+$$
+\mathbf{x}=
+\begin{bmatrix}
+x & y & z & b
+\end{bmatrix}^{T}
+$$
 
-The observation file provides pseudorange measurements, while the navigation file provides the broadcast ephemeris parameters required to calculate satellite positions.
+The system is solved iteratively using a linearised least-squares formulation:
 
-### 2. Satellite Position Calculation
+$$
+\Delta\mathbf{x}=H^{+}\Delta\boldsymbol{\rho}
+$$
 
-Broadcast orbital parameters are used to calculate each satellite's position in Earth-Centred Earth-Fixed (ECEF) coordinates.
+where $H^{+}$ denotes the pseudoinverse of the geometry matrix.
+
+### Signal Propagation and Earth Rotation
 
 The approximate signal travel time is:
 
-τ = ρ / c
+$$
+\tau=\frac{\rho}{c}
+$$
 
-where `ρ` is the measured pseudorange and `c` is the speed of light.
+During this propagation interval, the Earth rotates. A Sagnac correction accounts for the resulting change in the relationship between satellite and receiver coordinates.
 
-### 3. GNSS Corrections
+Satellite clock corrections are also applied using broadcast navigation parameters.
 
-Two important corrections are applied:
+---
 
-- **Satellite clock correction** — compensates for satellite clock offsets using broadcast clock parameters.
-- **Earth-rotation (Sagnac) correction** — accounts for the rotation of the Earth while the GNSS signal travels to the receiver.
+## 2. Computational Positioning Results
 
-### 4. Receiver Position Solution
+For the analysed sample GNSS epoch:
 
-Corrected pseudoranges and satellite ECEF coordinates are used in an iterative nonlinear least-squares solution.
+| Performance Metric | Result |
+|---|---:|
+| Pseudorange residual RMSE | 6.66 m |
+| Maximum absolute residual | 11.47 m |
+| Receiver clock bias | 30.12 m |
 
-For each satellite:
+The residual root-mean-square error is calculated as:
 
-ρᵢ ≈ √[(xᵢ − x)² + (yᵢ − y)² + (zᵢ − z)²] + b
+$$
+\mathrm{RMSE}=
+\sqrt{\frac{1}{N}\sum_{i=1}^{N}r_i^2}
+$$
 
-where `(x, y, z)` is the unknown receiver position and `b` is the receiver clock bias.
+where $r_i$ represents the difference between the measured and modelled pseudorange.
 
-The resulting ECEF coordinates are converted into latitude, longitude and altitude.
+![GNSS Pseudorange Residuals](figures/pseudorange_residuals.png)
 
-### 5. Residual Analysis
+### Interpretation
 
-Predicted pseudoranges are compared with the measured pseudoranges after the receiver position has been calculated.
+The residuals quantify the consistency between the estimated receiver state and the observed pseudorange measurements.
 
-For the analysed epoch, the pseudorange residual RMSE was **6.66 m**.
+Remaining discrepancies may arise from atmospheric propagation delays, multipath, receiver noise and imperfections in broadcast satellite orbit and clock models.
 
+The residual RMSE describes measurement-model agreement rather than independently verified absolute positioning accuracy.
 
-# Live GNSS Receiver
+---
 
-The project was extended from offline RINEX processing to measurements from a physical GNSS receiver.
+## 3. Experimental Hardware and Data Acquisition
 
-The receiver sends NMEA messages through a USB serial connection. Python reads these messages and extracts the GNSS position solution.
+The computational project was extended to physical GNSS hardware to investigate real receiver behaviour.
 
-The `$GNGGA` message is currently used to obtain:
+### Hardware
 
-- Latitude
-- Longitude
-- Altitude
-- Number of satellites
-- HDOP
-- Fix quality
+- LC29HDA dual-frequency GNSS receiver
+- Multi-band active GNSS antenna
+- USB serial communication
+- Python-based acquisition and processing software
 
-Measurements are saved to CSV files so the receiver's behaviour can be analysed over time.
+### Data Acquisition
 
+The receiver was connected to a computer through a USB serial interface.
 
-## Stationary Receiver Experiment
+Python scripts were developed to record and process:
 
-The GNSS receiver was kept stationary while position fixes were recorded for approximately five minutes.
+- Live NMEA messages
+- Receiver positioning solutions
+- GNSS fix quality
+- Satellite availability
+- Horizontal Dilution of Precision (HDOP)
+- Satellite signal strength
+- Satellite elevation and azimuth
+- Raw binary receiver measurements
+- Pseudorange observations
+- Carrier phase observations
+- Doppler measurements
 
-Even though the receiver was not moving, its calculated position changed slightly over time due to GNSS measurement uncertainty.
+Both processed receiver solutions and raw measurements were investigated to develop an understanding of GNSS beyond conventional latitude and longitude outputs.
 
-For the longer stationary dataset:
+---
 
-- **Number of fixes:** 268
-- **Mean horizontal displacement from mean position:** 0.586 m
-- **Maximum horizontal displacement:** 1.709 m
-- **Position standard deviation:** 0.334 m
-- **95th percentile horizontal scatter:** 1.437 m
+## 4. Stationary Receiver Experiment
 
-This experiment demonstrates how a stationary GNSS solution can still drift as satellite geometry and measurement conditions change.
+A stationary receiver experiment was conducted over approximately five minutes to investigate measurement repeatability and short-term position stability.
 
+### Experimental Results
 
-## Position Scatter
+| Metric | Measured Result |
+|---|---:|
+| Number of positioning fixes | 268 |
+| Mean horizontal displacement | 0.586 m |
+| Maximum horizontal displacement | 1.709 m |
+| Standard deviation | 0.334 m |
+| 95th percentile horizontal scatter | 1.437 m |
 
-The latitude and longitude measurements are converted into local east/north offsets from the mean measured position.
+Horizontal displacement was calculated relative to the mean measured receiver position:
 
-![Stationary GNSS Position Scatter](figures/live_gnss_scatter.png)
+$$
+d_H=\sqrt{\Delta E^2+\Delta N^2}
+$$
 
+where $\Delta E$ and $\Delta N$ represent relative east and north offsets.
 
-## Position Drift Over Time
+### Position Scatter
 
-The east and north offsets show how the estimated position changes during the stationary experiment.
+![Stationary Position Scatter](figures/live_gnss_scatter.png)
+
+### Position Drift Over Time
 
 ![GNSS Position Drift](figures/live_gnss_drift.png)
 
-
-## Satellite Count
-
-The number of satellites used by the receiver was monitored during the experiment.
-
-![Satellites Over Time](figures/satellites_over_time.png)
-
-
-## HDOP
-
-HDOP was recorded to investigate the relationship between satellite geometry and position stability.
-
-![HDOP Over Time](figures/hdop_over_time.png)
-
-
-## Altitude
-
-The receiver's altitude estimate was also monitored over time.
-
-![Altitude Over Time](figures/altitude_over_time.png)
-
-
-## Horizontal Position Stability
-
-The horizontal displacement from the mean position shows the overall stability of the stationary GNSS solution.
+### Horizontal Position Stability
 
 ![Horizontal Position Stability](figures/horizontal_stability.png)
 
+### Satellite Availability
 
-## Project Structure
+![Satellite Count](figures/satellites_over_time.png)
 
-The project is organised into:
+### Satellite Geometry
 
-- `data/` — RINEX files and recorded live GNSS datasets
-- `figures/` — generated GNSS analysis figures
-- `notebooks/` — exploratory analysis
-- `src/` — Python source code
+![HDOP Over Time](figures/hdop_over_time.png)
 
-Key source files include:
+### Interpretation
 
-- `read_rinex.py` — RINEX GNSS positioning pipeline
-- `satellite_position.py` — satellite ECEF position calculation
-- `positioning.py` — iterative least-squares receiver positioning
-- `coordinates.py` — ECEF to geodetic coordinate conversion
-- `read_navigation.py` — navigation data processing
-- `live_gnss.py` — live NMEA receiver logging
-- `analyse_live_gnss.py` — stationary receiver stability analysis
+Although the receiver remained stationary, the estimated position exhibited measurable fluctuations.
 
+The mean horizontal displacement was 0.586 m, while the 95th percentile displacement was 1.437 m.
 
-## Technologies
+These results demonstrate the distinction between physical motion and changes in the estimated GNSS solution.
 
-- Python
-- NumPy
-- pandas
-- Matplotlib
-- GeoRinex
-- xarray
-- pyserial
-- RINEX
-- NMEA GNSS data
+The measurements characterise short-term positioning repeatability relative to the mean position. They do not establish absolute positioning accuracy without an independently surveyed reference position.
 
+---
 
-## Key Skills Demonstrated
+## 5. Dual-Frequency GPS Signal Analysis
 
-- GNSS positioning
-- Scientific Python programming
-- Real GNSS hardware integration
-- Serial communication
-- NMEA data processing
-- RINEX data processing
-- Satellite orbit calculations
+Modern GNSS receivers can observe signals transmitted at multiple frequencies.
+
+This project investigates the behaviour of GPS L1 and L5 measurements acquired from the same receiver.
+
+| GPS Signal | Carrier Frequency | Approximate Wavelength |
+|---|---:|---:|
+| L1 | 1575.42 MHz | 19.0 cm |
+| L5 | 1176.45 MHz | 25.5 cm |
+
+Carrier wavelength is calculated using:
+
+$$
+\lambda=\frac{c}{f}
+$$
+
+The comparison investigates:
+
+- Signal availability across both frequencies
+- Carrier-to-noise density ratio
+- Frequency-dependent propagation behaviour
+- Matched observations from individual GPS satellites
+- Differences between L1 and L5 pseudoranges
+- Measurement consistency across frequencies
+
+### GPS L1 and L5 Comparison
+
+![GPS L1 L5 Comparison](figures/gps_l1_l5_comparison.png)
+
+### Frequency-Dependent Signal Strength
+
+![GPS L1 versus L5](figures/gps_l1_vs_l5.png)
+
+### Matched Dual-Frequency Observations
+
+![Matched GPS L1 L5 Observations](figures/gps_matched_l1_l5.png)
+
+### Physical Significance
+
+The first-order ionospheric group delay is frequency dependent:
+
+$$
+I\propto\frac{\mathrm{TEC}}{f^2}
+$$
+
+where TEC represents the total electron content along the signal propagation path.
+
+Observations at multiple frequencies provide additional information for investigating propagation effects and developing improved GNSS measurement models.
+
+Observed L1/L5 differences may also contain receiver biases, satellite hardware biases, multipath and measurement noise.
+
+---
+
+## 6. Satellite Signal Strength and Elevation
+
+Signal quality was investigated using the carrier-to-noise density ratio:
+
+$$
+C/N_0
+$$
+
+typically expressed in dB-Hz.
+
+Satellite elevation is an important variable because lower-elevation signals may travel through a longer atmospheric path and be more susceptible to obstruction and multipath.
+
+![Carrier-to-Noise Ratio versus Elevation](figures/cn0_vs_elevation.png)
+
+This experiment investigates:
+
+- Signal quality as a function of satellite elevation
+- Variability between individual satellite observations
+- Receiver measurement conditions
+- Potential effects of obstruction and multipath
+
+Signal strength is assessed alongside positioning geometry and receiver performance rather than treated as a standalone measure of positioning accuracy.
+
+---
+
+## 7. Doppler Shift Analysis
+
+Relative motion between a GNSS satellite and receiver produces a measurable frequency shift.
+
+The approximate Doppler relationship is:
+
+$$
+f_D\approx-\frac{v_r}{c}f_c
+$$
+
+where:
+
+- $f_D$ is the measured Doppler shift
+- $v_r$ is relative radial velocity
+- $f_c$ is the carrier frequency
+- $c$ is the speed of light
+
+The sign depends on the adopted velocity and receiver measurement conventions.
+
+### GPS Satellite Doppler Measurements
+
+![GPS Satellite Doppler](figures/gps18_doppler.png)
+
+### Doppler Rate
+
+![GPS Satellite Doppler Rate](figures/gps18_doppler_rate.png)
+
+The analysis investigates the time-dependent behaviour of the measured frequency shift and its relationship to satellite-receiver relative motion.
+
+Receiver and satellite clock-frequency errors can also contribute to measured Doppler.
+
+---
+
+## 8. Carrier Phase and Doppler Consistency
+
+Carrier phase measurements provide information about changes in the received electromagnetic wave phase.
+
+Under a commonly used GNSS observation convention:
+
+$$
+D\approx-\frac{d\Phi}{dt}
+$$
+
+where $\Phi$ is carrier phase expressed in cycles and $D$ is Doppler expressed in hertz.
+
+The corresponding carrier-phase range rate is:
+
+$$
+\dot{\rho}_{\Phi}=
+\lambda\frac{d\Phi}{dt}
+$$
+
+### Carrier Phase and Doppler Comparison
+
+![Carrier Phase Doppler Comparison](figures/gps18_phase_doppler_comparison.png)
+
+Comparing these observables provides a method for investigating measurement consistency, signal tracking behaviour and potential discontinuities.
+
+The relationship must be interpreted using consistent units, measurement intervals and receiver sign conventions.
+
+---
+
+## 9. Pseudorange Analysis
+
+Pseudorange observations were extracted from raw receiver measurements to investigate the behaviour of individual satellite signals.
+
+### Dual-Frequency Pseudorange Differences
+
+![GPS Pseudorange Difference](figures/gps18_pseudorange_difference.png)
+
+Differences between simultaneous observations on separate frequencies may contain contributions from:
+
+- Ionospheric propagation delays
+- Frequency-dependent hardware biases
+- Multipath
+- Receiver measurement noise
+- Signal tracking behaviour
+
+This analysis provides a foundation for investigating more advanced dual-frequency positioning techniques.
+
+---
+
+## 10. Environmental Performance Comparison
+
+Receiver performance was investigated under different measurement environments.
+
+The comparison considers four principal variables:
+
+1. Satellite availability
+2. Horizontal Dilution of Precision
+3. GPS L1 and L5 signal strength
+4. Horizontal positioning repeatability
+
+### Mean Satellite Availability
+
+![Environmental Satellite Comparison](figures/environment_mean_satellites.png)
+
+### Mean HDOP
+
+![Environmental HDOP Comparison](figures/environment_mean_hdop.png)
+
+### Mean GPS L1 Signal Strength
+
+![Environmental GPS L1 Signal Strength](figures/environment_mean_gps_l1_c_n0.png)
+
+### Mean GPS L5 Signal Strength
+
+![Environmental GPS L5 Signal Strength](figures/environment_mean_gps_l5_c_n0.png)
+
+### Horizontal Position Scatter
+
+![Environmental Position Scatter](figures/environment_95th_percentile_scatter_m.png)
+
+### HDOP and Position Scatter
+
+![HDOP versus Position Scatter](figures/hdop_vs_position_scatter.png)
+
+### Combined Satellite Availability and Geometry
+
+![Satellite Availability and HDOP](figures/satellites_hdop_over_time.png)
+
+### Interpretation
+
+Environmental conditions can influence GNSS measurement quality through signal obstruction, reflection and changes in the available satellite geometry.
+
+The comparative analysis investigates how these factors relate to signal strength and short-term positioning repeatability.
+
+The experiment does not isolate individual environmental effects under fully controlled laboratory conditions, so the observed relationships should not automatically be interpreted as causal.
+
+---
+
+## 11. Repository Structure
+
+```text
+gnss-positioning-analysis/
+|
+|-- README.md
+|-- requirements.txt
+|-- .gitignore
+|
+|-- src/
+|   |-- read_rinex.py
+|   |-- read_navigation.py
+|   |-- satellite_position.py
+|   |-- positioning.py
+|   |-- coordinates.py
+|   |
+|   |-- live_gnss.py
+|   |-- log_satellites.py
+|   |-- record_raw_nmea.py
+|   |-- record_binary_gnss.py
+|   |
+|   |-- extract_pseudorange.py
+|   |-- extract_carrier_phase.py
+|   |-- extract_doppler.py
+|   |-- inspect_binary.py
+|   |
+|   |-- analyse_live_gnss.py
+|   |-- analyse_fix_quality.py
+|   |-- analyse_satellite_signals.py
+|   |-- compare_environments.py
+|   |-- compare_gnss_signals.py
+|   |-- compare_gps_frequencies.py
+|   |-- compare_phase_doppler.py
+|   |-- verify_gps_signals.py
+|   |-- plot_gps_doppler.py
+|   |-- plot_pseudorange_difference.py
+|   |-- test_setup.py
+|
+|-- figures/
+```
+
+Raw experimental recordings are retained locally and are not included in this public repository.
+
+The repository contains the scientific analysis code and selected experimental visualisations.
+
+---
+
+## 12. Software and Technologies
+
+| Technology | Application |
+|---|---|
+| Python | Scientific programming and automation |
+| NumPy | Numerical calculations and linear algebra |
+| pandas | Measurement processing and statistical analysis |
+| Matplotlib | Scientific visualisation |
+| GeoRinex | RINEX observation and navigation processing |
+| xarray | Multidimensional scientific datasets |
+| pyserial | Hardware communication and data acquisition |
+| Git/GitHub | Version control and research documentation |
+
+Additional technologies and concepts include:
+
+- NMEA communication protocols
+- RINEX observation formats
+- Raw binary GNSS measurements
+- Numerical linear algebra
+- Electromagnetic wave propagation
+- Orbital mechanics
 - Coordinate transformations
-- Nonlinear least-squares estimation
-- GNSS measurement corrections
-- Position stability analysis
-- Data visualisation
+- Statistical measurement analysis
 
+---
 
-## Running the Project
+## 13. Installation and Reproducibility
 
-Create and activate a Python virtual environment:
+Clone the repository:
+
+```bash
+git clone https://github.com/cescalx/gnss-positioning-analysis.git
+cd gnss-positioning-analysis
+```
+
+Create a Python virtual environment:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the required dependencies:
+Install dependencies:
 
 ```bash
-pip install numpy pandas matplotlib georinex xarray pyserial
+python3 -m pip install -r requirements.txt
 ```
 
-Run the RINEX positioning pipeline:
+### Computational Positioning
+
+Supply compatible RINEX observation and navigation files in the expected local data directory.
+
+Run:
 
 ```bash
-python src/read_rinex.py
+python3 src/read_rinex.py
 ```
 
-Run live GNSS data collection:
+### Live Receiver Acquisition
+
+Connect a compatible GNSS receiver and configure the serial port and receiver settings.
 
 ```bash
-python src/live_gnss.py
+python3 src/live_gnss.py
 ```
 
-Analyse a recorded stationary dataset:
+### Stationary Measurement Analysis
 
 ```bash
-python src/analyse_live_gnss.py
+python3 src/analyse_live_gnss.py
 ```
 
+### Advanced Signal Analysis
 
-## Future Improvements
+After acquiring the appropriate receiver measurements:
 
-Planned extensions include:
+```bash
+python3 src/analyse_satellite_signals.py
+python3 src/compare_gps_frequencies.py
+python3 src/compare_phase_doppler.py
+python3 src/compare_environments.py
+```
 
-- Analysing individual satellites using NMEA GSV messages
-- Comparing GPS, Galileo, GLONASS and BeiDou observations
-- Analysing satellite elevation, azimuth and signal strength
-- Investigating the relationship between satellite signal quality and position drift
-- Comparing measurements under different environmental conditions
-- Adding ionospheric and tropospheric delay models to the RINEX positioning pipeline
-- Investigating dual-frequency GNSS measurements
-- Connecting receiver observations more directly to the custom positioning pipeline
+Some scripts require specific input files or receiver configurations.
 
+As the original experimental datasets are not distributed, reproducing the exact published figures requires equivalent local measurements.
 
-## Summary
+---
 
-This project explores GNSS from both a software and hardware perspective.
+## 14. Scientific Findings
 
-The RINEX pipeline implements the core mathematics required to calculate satellite positions and estimate a receiver position from pseudorange measurements.
+The project established several key results:
 
-The live receiver extension applies GNSS analysis to real measurements from physical hardware, allowing position stability, satellite availability, HDOP and measurement drift to be investigated experimentally.
+- Implemented a GNSS positioning pipeline estimating four unknown receiver state parameters from satellite pseudorange measurements.
+
+- Obtained a pseudorange residual RMSE of 6.66 m for the analysed RINEX epoch.
+
+- Acquired 268 positioning fixes during a five-minute stationary receiver experiment.
+
+- Measured a mean horizontal displacement of 0.586 m relative to the mean receiver position.
+
+- Obtained a 95th percentile horizontal scatter of 1.437 m, characterising short-term receiver repeatability.
+
+- Extended the experimental investigation to GPS L1/L5 signals, satellite elevation, carrier-to-noise density, carrier phase, Doppler and pseudorange measurements.
+
+- Developed automated scientific workflows connecting physical measurements with numerical analysis and visualisation.
+
+---
+
+## 15. Limitations and Future Research
+
+Potential extensions include:
+
+- Explicit ionospheric and tropospheric delay models
+- Ionosphere-free dual-frequency combinations
+- Improved satellite clock and relativistic corrections
+- Weighted least-squares positioning
+- Extended Kalman filtering
+- Carrier-phase ambiguity resolution
+- Cycle-slip detection
+- Longer controlled receiver experiments
+- Comparison against an independently surveyed reference position
+- Integration of raw receiver measurements into the custom positioning solver
+
+These extensions would enable a more comprehensive evaluation of absolute positioning accuracy, measurement uncertainty and advanced GNSS estimation techniques.
+
+---
+
+## Conclusion
+
+This project combines computational physics, satellite orbital mechanics, electromagnetic signal propagation, numerical optimisation and experimental instrumentation.
+
+Beginning with a mathematical positioning pipeline, the investigation progressed to physical receiver integration, automated measurement acquisition and dual-frequency signal characterisation.
+
+The project demonstrates an independent approach to scientific investigation: developing computational models, acquiring experimental measurements, evaluating physical behaviour and critically assessing the limitations of the resulting analysis.
+
+---
+
+## Author
+
+**Carolina Escalante**
+
+BSc (Hons) Physics with Astrophysics  
+Queen Mary University of London
+
+Research interests: astrophysics, quantum mechanics, general relativity, gravitational physics and scientific computing.
+
+[LinkedIn](https://www.linkedin.com/in/cescalx) | [GitHub](https://github.com/cescalx)
